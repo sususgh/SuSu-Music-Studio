@@ -8,7 +8,7 @@ Local-first AI music studio for Windows 10 and Linux, with a responsive phone br
 
 This milestone connects one studio UI to a real ACE-Step 1.5 REST server:
 - Submit song generation jobs and poll asynchronous status.
-- Download generated audio into the local library.
+- Download generated audio into the local library, preserving the returned audio format.
 - Use the same UI from desktop or phone browser.
 - Optional OpenAI-compatible text AI gateway (OpenAI, DeepSeek and compatible providers).
 - Bearer-token protection for API routes.
@@ -18,29 +18,30 @@ This is an early runnable integration milestone, not yet a professional DAW. Mul
 ## Requirements
 
 - Python 3.11 or 3.12.
-- ACE-Step 1.5 installed and running as a REST API, default URL http://127.0.0.1:8001.
-- Model checkpoints are downloaded separately according to ACE-Step instructions.
+- Git.
+- ACE-Step 1.5 and a compatible model checkpoint. First model setup can require substantial disk space, memory and download time.
 
 Official ACE-Step: https://github.com/ACE-Music/ACE-Step-1.5
 API docs: https://github.com/ACE-Music/ACE-Step-1.5/blob/main/docs/en/API.md
 
 ## Windows 10
 
-Run scripts/start-windows.bat. Edit .env and set SUSU_ACCESS_TOKEN to a long random secret. Start ACE-Step 1.5 API separately. Open http://127.0.0.1:8000.
+1. Install Python 3.12 and Git.
+2. Run scripts/install-and-run-acestep-windows.bat in one terminal. It clones ACE-Step 1.5, installs its dependencies and starts its API on 127.0.0.1:8001. Initial setup/model downloads may take a long time.
+3. In a second terminal, run scripts/start-windows.bat. It installs the studio and starts it on port 8000.
+4. Open http://127.0.0.1:8000 on the PC.
 
 ## Linux
 
-Run:
-    chmod +x scripts/start-linux.sh
-    ./scripts/start-linux.sh
-
-Open http://127.0.0.1:8000.
+1. Run scripts/install-and-run-acestep-linux.sh in one terminal.
+2. In a second terminal, run:
+       chmod +x scripts/start-linux.sh
+       ./scripts/start-linux.sh
+3. Open http://127.0.0.1:8000.
 
 ## ACE-Step settings
 
-ACESTEP_API_URL defaults to http://127.0.0.1:8001. Set ACESTEP_API_KEY if the ACE-Step server requires authentication.
-
-The integration uses POST /release_task, POST /query_result and GET /v1/audio?path=... as documented by ACE-Step.
+ACESTEP_API_URL defaults to http://127.0.0.1:8001. Set ACESTEP_API_KEY if the ACE-Step server requires authentication. The integration uses POST /release_task, POST /query_result and GET /v1/audio?path=... as documented by ACE-Step.
 
 ## Optional AI writing assistant
 
@@ -53,7 +54,7 @@ For DeepSeek or another OpenAI-compatible provider, use that provider's official
 
 ## Phone access
 
-The server listens on 0.0.0.0 by default. From a phone on the same trusted Wi-Fi, open the computer's LAN IP on port 8000 and enter the SUSU_ACCESS_TOKEN. Do not expose port 8000 directly to the public internet. For off-site access, use a private VPN such as Tailscale or an authenticated HTTPS reverse proxy.
+The studio server listens on 0.0.0.0 by default. From a phone on the same trusted Wi-Fi, open the computer's LAN IP on port 8000 and enter the SUSU_ACCESS_TOKEN printed by the studio start script. Do not expose port 8000 directly to the public internet. For off-site access, use a private VPN such as Tailscale or an authenticated HTTPS reverse proxy.
 
 ## Licensing
 
