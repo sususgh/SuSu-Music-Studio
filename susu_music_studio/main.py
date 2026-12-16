@@ -1,4 +1,5 @@
 import asyncio
+import mimetypes
 import secrets
 import uuid
 from pathlib import Path
@@ -61,9 +62,9 @@ async def run_generation(job_id, request):
             result = await ace.query(task_id)
             state = int(result.get("status", 0))
             if state == 1:
-                output = settings.output_dir / (job_id + ".mp3")
-                meta = await ace.download_result(result.get("result"), output)
-                update_job(job_id, status="succeeded", audio_path=str(output),
+                output_stem = settings.output_dir / job_id
+                meta, output_path = await ace.download_result(result.get("result"), output_stem)
+                update_job(job_id, status="succeeded", audio_path=str(output_path),
                            params={"request":request.model_dump(), "result":meta})
                 return
             if state == 2:
@@ -98,7 +99,8 @@ def audio(job_id: str, _=Depends(authorize)):
     path = Path(item["audio_path"]).resolve()
     if settings.output_dir.resolve() not in path.parents or not path.is_file():
         raise HTTPException(404, "Audio file not found")
-    return FileResponse(path, media_type="audio/mpeg", filename=path.name)
+    media_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+    return FileResponse(path, media_type=media_type, filename=path.name)
 
 @app.post("/api/ai/chat")
 async def ai_chat(request: ChatRequest, _=Depends(authorize)):
