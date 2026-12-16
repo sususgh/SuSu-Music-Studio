@@ -1,4 +1,7 @@
 import json
+import mimetypes
+from pathlib import Path
+from urllib.parse import urlparse, parse_qs, unquote
 import httpx
 from .config import settings
 
@@ -40,7 +43,7 @@ class AceStepClient:
         data = body.get("data") or []
         return data[0] if data else {"status": 0, "result": None}
 
-    async def download_result(self, result_string, target_path):
+    async def download_result(self, result_string, target_stem: Path):
         parsed = json.loads(result_string) if isinstance(result_string, str) else result_string
         if isinstance(parsed, dict):
             parsed = [parsed]
@@ -55,8 +58,15 @@ class AceStepClient:
             url = self.base + audio_ref
         else:
             raise RuntimeError("Unexpected audio reference returned by ACE-Step")
+
+        remote_path = parse_qs(urlparse(url).query).get("path", [""])[0]
+        suffix = Path(unquote(remote_path)).suffix.lower()
         async with httpx.AsyncClient(timeout=self.timeout) as client:
             response = await client.get(url, headers=self.headers)
             response.raise_for_status()
-            target_path.write_bytes(response.content)
-        return parsed[0]
+            if suffix not in {".wav", ".mp3", ".flac", ".ogg", ".m4a"}:
+                content_type = response.headers.get("content-type", "").split(";")[0].strip()
+                suffix = mimetypes.guess_extension(content_type) or ".audio"
+            output_path = target_stem.with_suffix(suffix)
+            output_path.write_bytes(response.content)
+        return parsed[0], output_path
