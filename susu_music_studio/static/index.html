@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SuSu Music Studio</title>
+<style>
+:root{color-scheme:dark;--bg:#10131a;--panel:#1a202b;--line:#303949;--text:#f2f5fa;--muted:#a8b2c2;--accent:#a78bfa}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(140deg,#111827,#10131a 55%);color:var(--text);font:15px system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:24px 16px 60px}.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(25px,5vw,38px);margin:0}.sub,.status{color:var(--muted)}.sub{margin:7px 0 22px}
+.card{background:#1a202bde;border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0}
+label{display:block;color:var(--muted);margin:12px 0 6px}input,textarea,select{width:100%;border:1px solid var(--line);border-radius:10px;background:#111722;color:var(--text);padding:12px;font:inherit}
+textarea{min-height:100px;resize:vertical}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button{border:0;border-radius:11px;background:var(--accent);color:#171326;padding:12px 18px;font-weight:700;font-size:15px;cursor:pointer;margin-top:14px}
+.secondary{background:#303949;color:var(--text)}.tokenrow{display:flex;gap:8px}.tokenrow input{min-width:0}
+.job{border-top:1px solid var(--line);padding:13px 0}.job strong{display:block;overflow-wrap:anywhere}
+audio{width:100%;margin-top:10px}.hidden{display:none}.status{white-space:pre-wrap}
+@media(max-width:620px){main{padding:18px 12px 40px}.grid{grid-template-columns:1fr}.card{padding:15px}}
+</style></head><body><main>
+<div class="head"><div><h1>SuSu Music Studio</h1><div class="sub">Create Your Own Music. Sing Your Own Songs.</div></div><span class="status">Unified Music Engine · 0.3 dev</span></div>
+<section class="card" id="authCard"><h2>连接工作室</h2><p class="status">输入电脑端 .env 中设置的 SUSU_ACCESS_TOKEN。</p><div class="tokenrow"><input id="token" type="password" placeholder="Studio access token"><button id="saveToken">连接</button></div><div id="authStatus" class="status"></div></section>
+<div id="studio" class="hidden">
+<section class="card"><h2>创作完整歌曲</h2><label>歌曲描述、曲风和情绪</label><textarea id="prompt" placeholder="温暖的中文流行抒情歌曲，钢琴开场，真实女声主唱，副歌情绪饱满……"></textarea>
+<label>歌词（留空可尝试按描述生成，或制作纯音乐）</label><textarea id="lyrics" placeholder="[Verse 1]&#10;在星光落下的地方……&#10;&#10;[Chorus]&#10;……"></textarea>
+<div class="grid"><div><label>目标时长（秒）</label><input id="duration" type="number" min="10" max="600" value="180"></div><div><label>歌曲类型</label><select id="instrumental"><option value="false">有人声 / 歌词演唱</option><option value="true">纯音乐</option></select></div></div>
+<button id="generate">开始生成歌曲</button><div id="genStatus" class="status"></div></section>
+<section class="card"><h2>生成任务与作品</h2><button class="secondary" id="refresh">刷新任务</button><div id="jobs"></div></section>
+<section class="card"><h2>AI 创作助手</h2><p class="status">需在电脑 .env 配置 AI_BASE_URL、AI_MODEL、AI_API_KEY。ChatGPT 订阅不能替代 API 密钥。</p>
+<label>向 AI 提问</label><textarea id="aiPrompt" placeholder="帮我润色这首歌的歌词，保持中文押韵和副歌记忆点……"></textarea><button class="secondary" id="askAI">发送给 AI</button><pre id="aiAnswer" class="status"></pre></section>
+</div></main>
+<script>
+const el=id=>document.getElementById(id);let token=localStorage.getItem("susu_token")||"";
+function headers(){return {"Content-Type":"application/json","Authorization":"Bearer "+token}}
+async function api(url,opts={}){const r=await fetch(url,{...opts,headers:{...headers(),...(opts.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.detail||r.statusText);return d}
+async function connect(){token=el("token").value.trim();try{await api("/api/config");localStorage.setItem("susu_token",token);el("studio").classList.remove("hidden");el("authCard").classList.add("hidden");refresh()}catch(e){el("authStatus").textContent=e.message}}
+el("saveToken").onclick=connect;el("token").value=token;if(token)connect();
+el("generate").onclick=async()=>{try{const d=await api("/api/generate",{method:"POST",body:JSON.stringify({prompt:el("prompt").value,lyrics:el("lyrics").value,duration:Number(el("duration").value),instrumental:el("instrumental").value==="true"})});el("genStatus").textContent="任务已提交："+d.job_id;refresh()}catch(e){el("genStatus").textContent=e.message}};
+function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function refresh(){try{const rows=await api("/api/jobs");el("jobs").innerHTML=rows.map(j=>'<div class="job"><strong>'+esc(j.prompt)+'</strong><span class="status">'+esc(j.status)+' · '+esc(j.created_at)+'</span>'+(j.error?'<p class="status">'+esc(j.error)+'</p>':'')+(j.status==="succeeded"?'<audio controls src="/api/audio/'+encodeURIComponent(j.id)+'"></audio><a href="/api/audio/'+encodeURIComponent(j.id)+'" download>下载歌曲</a>':'')+'</div>').join("")||"暂无作品"}catch(e){el("jobs").textContent=e.message}}
+el("refresh").onclick=refresh;
+el("askAI").onclick=async()=>{try{el("aiAnswer").textContent="正在请求…";const d=await api("/api/ai/chat",{method:"POST",body:JSON.stringify({messages:[{role:"user",content:el("aiPrompt").value}]})});el("aiAnswer").textContent=d.choices?.[0]?.message?.content||JSON.stringify(d,null,2)}catch(e){el("aiAnswer").textContent=e.message}};
+setInterval(()=>{if(!el("studio").classList.contains("hidden"))refresh()},12000);
+</script></body></html>
